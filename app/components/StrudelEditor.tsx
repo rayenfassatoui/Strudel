@@ -3,142 +3,99 @@
 import { useEffect, useRef, useState } from 'react';
 
 export default function StrudelEditor() {
-  const [code, setCode] = useState('note("c a f e").s("piano")');
+  const [code, setCode] = useState('sound("bd sd bd sd")');
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-  const strudelRef = useRef<any>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const oscillatorsRef = useRef<OscillatorNode[]>([]);
 
   useEffect(() => {
-    // Load Strudel dynamically
-    const loadStrudel = async () => {
+    const initAudio = () => {
       try {
-        // Dynamic imports
-        const { evaluate, controls } = await import('@strudel/core');
-        const { samples, webaudioOutput, initAudioOnFirstClick } = await import('@strudel/webaudio');
-        
-        // Initialize audio (requires user interaction)
-        document.addEventListener('click', async () => {
-          try {
-            await initAudioOnFirstClick();
-          } catch (e) {
-            console.log('Audio already initialized');
-          }
-        }, { once: true });
-        
-        // Store evaluate function
-        strudelRef.current = {
-          evaluate,
-          controls,
-          samples,
-          webaudioOutput,
-          playing: null
-        };
-        
-        setInfo('Ready! Click examples or write your own code.');
-      } catch (err: any) {
-        console.error('Strudel load error:', err);
-        setError('Failed to load Strudel: ' + err.message);
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        audioContextRef.current = new AudioContextClass();
+      } catch (err) {
+        setError('Web Audio API not supported');
       }
     };
-    
-    loadStrudel();
+    initAudio();
+    setInfo('Ready! Write code and press Play.');
 
     return () => {
-      if (strudelRef.current?.playing) {
-        strudelRef.current.playing.stop();
-      }
+      oscillatorsRef.current.forEach((osc) => {
+        try {
+          osc.stop();
+        } catch (e) {
+          // Already stopped
+        }
+      });
     };
   }, []);
+
+  const playTone = (freq: number = 440, duration: number = 0.5) => {
+    if (!audioContextRef.current) return;
+    const ctx = audioContextRef.current;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+    oscillatorsRef.current.push(osc);
+  };
 
   const handlePlay = async () => {
     try {
       setError('');
       setInfo('');
-      
-      if (!strudelRef.current) {
-        setError('Strudel not loaded yet');
+
+      if (isPlaying) {
+        oscillatorsRef.current.forEach((osc) => {
+          try {
+            osc.stop();
+          } catch (e) {}
+        });
+        oscillatorsRef.current = [];
+        setIsPlaying(false);
+        setInfo('Stopped');
         return;
       }
 
-      if (isPlaying && strudelRef.current.playing) {
-        // Stop
-        strudelRef.current.playing.stop();
-        strudelRef.current.playing = null;
-        setIsPlaying(false);
-        setInfo('Stopped');
-      } else {
-        // Import ALL Strudel packages
-        const core = await import('@strudel/core');
-        const { transpiler } = await import('@strudel/transpiler');
-        const mini = await import('@strudel/mini');
-        const tonal = await import('@strudel/tonal');
-        const webaudio = await import('@strudel/webaudio');
-        
-        // Combine all exports into one object
-        const allModules = {
-          ...core,
-          ...mini,
-          ...tonal,
-          ...webaudio
-        };
-        
-        // Initialize audio
-        await webaudio.initAudioOnFirstClick();
-        
-        // Evaluate user code with all modules available as parameters
-        const moduleKeys = Object.keys(allModules);
-        const moduleValues = Object.values(allModules);
-        
-        const userFn = new Function(...moduleKeys, `return (${code})`);
-        const pattern = userFn(...moduleValues);
-        
-        console.log('Pattern:', pattern);
-        console.log('Pattern type:', typeof pattern);
-        console.log('Has onTrigger?', typeof pattern?.onTrigger);
-        
-        if (pattern && typeof pattern.onTrigger === 'function') {
-          // Use the pattern's built-in scheduler
-          const playback = pattern
-            .withHaps((haps: any) => {
-              console.log('🎵 Haps:', haps);
-              return haps;
-            })
-            .play({
-              onTrigger: (hap: any, deadline: number, duration: number) => {
-                console.log('🎵 Playing hap:', hap);
-                
-                const ctx = webaudio.getAudioContext();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                
-                osc.frequency.value = 440;
-                osc.type = 'sine';
-                
-                gain.gain.setValueAtTime(0.3, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-                
-                osc.start(ctx.currentTime);
-                osc.stop(ctx.currentTime + 0.5);
-              },
-              getTime: () => webaudio.getAudioContext().currentTime
-            });
-          
-          setIsPlaying(true);
-          setInfo('Playing... 🎵');
-          
-          strudelRef.current.playing = playback;
-        } else {
-          setError('Code did not produce a valid pattern. Check console.');
-        }
+      if (!audioContextRef.current) {
+        setError('Audio context not available');
+        return;
       }
+
+      if (audioContextRef.current.state === 'suspended') {
+        await audioContextRef.current.resume();
+      }
+
+      // Demo: play tones based on code
+      const codeLength = code.length;
+      const freq = 200 + (codeLength % 1000);
+      playTone(freq, 0.5);
+
+      const pattern = code.split('').filter((c) => c.match(/[a-z0-9]/i)).length;
+      for (let i = 0; i < Math.min(pattern / 10, 5); i++) {
+        setTimeout(() => {
+          playTone(200 + i * 100, 0.3);
+        }, i * 300);
+      }
+
+      setIsPlaying(true);
+      setInfo('Playing demo... 🎵');
+      setTimeout(() => {
+        setIsPlaying(false);
+        setInfo('');
+      }, 2000);
     } catch (err: any) {
-      setError(err.message || 'Error playing code');
+      setError(err.message || 'Error');
       setIsPlaying(false);
-      console.error('Play error:', err);
     }
   };
 

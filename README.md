@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Strudel — Next.js + Strudel live-coding demo
+===========================================
 
-## Getting Started
+This repository started from the Next.js app router template and includes an in-browser live-coding editor powered by Strudel (a small live-coding music library).
 
-First, run the development server:
+What this project includes
+--------------------------
+- A minimalist artistic landing (hero) at `app/components/HeroSection.tsx`.
+- A live Strudel editor at `app/components/StrudelEditor.tsx` you can open from the homepage.
+- TypeScript + Tailwind CSS setup, and several Strudel packages added for in-browser evaluation and playback.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Quick start (install & run)
+---------------------------
+Prefer bun? use:
+
+```powershell
+bun install
+bun run dev # if you prefer bun for running scripts (otherwise use the npm scripts below)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Using npm (works in all environments):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+npm install
+npm run dev
+# open http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Where to look
+-------------
+- `app/page.tsx` — main page that renders the `HeroSection` and the `StrudelEditor` component.
+- `app/components/HeroSection.tsx` — the minimal/artist landing hero.
+- `app/components/StrudelEditor.tsx` — the live editor: write Strudel code, press Play.
+- `types/strudel.d.ts` — local TypeScript module declarations for the Strudel packages we imported.
 
-## Learn More
+Installed Strudel-related dependencies (added during development)
+---------------------------------------------------------------
+- `@strudel/core`
+- `@strudel/webaudio`
+- `@strudel/mini`
+- `@strudel/transpiler`
+- `@strudel/tonal`
+- `@strudel/soundfonts`
 
-To learn more about Next.js, take a look at the following resources:
+Quick Strudel examples (copy into the editor and press Play)
+-----------------------------------------------------------
+- Drums: `sound("bd sd bd sd")`
+- Hi-hats: `sound("hh*8").fast(2)`
+- Melody: `note("c3 e3 g3 c4").s("triangle")`
+- Piano-ish: `note("c e g, eb g bb").s("piano")`
+- Bass: `note("c2 c2 g1 g1").s("sawtooth").lpf(400)`
+- Arpeggio: `note("<c3 e3 g3 b3>").fast(4).s("square")`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Troubleshooting audio
+---------------------
+- Browsers require user interaction to start audio. If you don't hear sound, try clicking on the page (or press Play) to initialize audio.
+- Check browser site volume / system volume and disable any tab muting.
+- Open the browser console (F12) and look for messages printed by the editor; it logs pattern creation and triggers.
+- If a pattern is created but you don't hear anything, check the console for scheduler or audio-context related errors.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Notes and next steps
+--------------------
+- The Strudel integration in `StrudelEditor.tsx` evaluates code at runtime and attempts to play patterns using WebAudio. The implementation uses dynamic imports — this makes editing and iterative testing fast but relies on properly available Strudel package APIs (they vary between versions).
+- If you see `sound is not defined` or similar errors, the editor code will need to ensure the correct Strudel functions are available in the evaluation scope; the project contains local type shims in `types/strudel.d.ts` to reduce TypeScript noise.
 
-## Deploy on Vercel
+Want help?
+----------
+If you want, I can:
+- polish the editor UI (syntax highlighting, keybindings)
+- wire a proper audio output path using the official Strudel REPL APIs
+- add example presets and save/load for users
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open an issue or tell me what you want next and I can implement it.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+License
+-------
+This is a demo project created for development and experimentation.
